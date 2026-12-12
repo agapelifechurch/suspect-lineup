@@ -240,7 +240,8 @@
   <div class="term-rules">
     <b>RESEARCH ARCHIVE TERMINAL.</b> Security will ask you yes/no questions about the suspect.
     Find the answer in these records and reply <b>YES or NO only</b>. Extra details compromise the investigation.<br>
-    Records marked <b>⟲ INVERTED WING</b> were filed in inverted time. <b>Their findings mean the opposite.</b>
+    Records marked <b>⟲ INVERTED WING</b> were filed in inverted time. <b>Their findings mean the opposite.</b><br>
+    <b>Authenticating evidence?</b> Check each number from the evidence scanner against the <b>Collection Catalog</b>, and inspect the object itself.
   </div>
   <div class="tabs" id="tabs"></div>
   <div class="doc" id="doc"></div>
@@ -622,6 +623,22 @@ const DOCS = [
       <tr><td>East hall bench</td><td>Gala program (unmarked)</td></tr>
       <tr><td>Service stairwell</td><td>Catering tray</td></tr>
     </table>` },
+  { tab: "Collection Catalog", html: `
+    <h3>Permanent Collection: Catalog Extract</h3>
+    <div class="meta">Registrar's office · Gallery wing objects · Use with the evidence scanner: compare the scanned number <b>and</b> the object itself</div>
+    <table>
+      <tr><th>Cat. #</th><th>Object</th><th>Identifying details</th><th>Status</th></tr>
+      <tr><td>0212</td><td>Gilt picture frame, 34" × 28"</td><td>Maker's stamp on reverse</td><td>On display</td></tr>
+      <tr><td>0418</td><td>Pigment vial, lapis lazuli (ultramarine blue)</td><td>Glass vial, cork stopper, wax seal</td><td>On loan to Restoration Lab</td></tr>
+      <tr><td>0731</td><td>UV inspection torch</td><td><b>Serial UV-0731 engraved on base</b></td><td>Security Office</td></tr>
+      <tr><td>0902</td><td>Velvet display cushion</td><td>Burgundy, gold tassels</td><td>Storage</td></tr>
+      <tr><td>1123</td><td>Staff badge: J. Morrow (Coat Check)</td><td>—</td><td><b>Reported lost 2024 · DEACTIVATED</b></td></tr>
+      <tr><td>1231</td><td>Staff badge: D. Vale (Visiting Restorer)</td><td>Issued 12/01, gala access</td><td>Active</td></tr>
+      <tr><td>1504</td><td>Bronze bust, "The Patron"</td><td><b>Small chip on left ear</b></td><td>On display</td></tr>
+      <tr><td>1505</td><td>Bronze bust, "The Patron" (copy)</td><td>Resin, painted bronze</td><td><b>GIFT SHOP REPRODUCTION</b></td></tr>
+      <tr><td>1911</td><td>Brass gallery key</td><td>Tag reads "East Hall"</td><td>Security Office</td></tr>
+    </table>
+    <p style="font-size:13px;color:#6b6458;margin-top:14px">Numbers that don't appear in this catalog do not belong to the collection.</p>` },
 ];
 let tabIx = 0;
 function buildCurator() {
