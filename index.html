@@ -194,7 +194,7 @@
   <div class="roles">
     <button class="role" data-go="security">
       <h3>🛡 Security Board</h3>
-      <p>For the <b>Security Team</b>. Review the camera footage, request intel, eliminate suspects, and make the arrest.</p>
+      <p>For the <b>Security Team</b>. Review the camera footage, request intel, eliminate suspects, and identify the thief.</p>
     </button>
     <button class="role" data-go="curator">
       <h3>📜 Research Terminal</h3>
@@ -220,7 +220,7 @@
       <p class="rules">Tap a suspect to <b>flip them down</b> (tap again to restore).<br>
       You have <b>3 intel requests</b>. Ask the research team your question out loud and record their answer.
       Each extra request needs a <b>60-second authorization</b>.<br>
-      You get <b>one arrest</b> at a time. A wrong arrest locks the warrant for <b>2 minutes</b>.</p>
+      You get <b>one identification</b> at a time. A wrong identification locks the board for <b>2 minutes</b>.</p>
     </div>
 
     <div class="box">
@@ -229,7 +229,7 @@
     </div>
 
     <div class="box">
-      <button class="accuse-btn" id="accuseBtn">Make an arrest</button>
+      <button class="accuse-btn" id="accuseBtn">Identify the thief</button>
       <div class="hint-line" id="accuseHint"></div>
     </div>
   </div>
@@ -259,9 +259,9 @@
 const CONFIG = {
   freeRequests: 3,
   extraRequestSeconds: 60,      // wait (and penalty) for each request after the free ones
-  wrongArrestSeconds: 120,      // lockout (and penalty) after a wrong arrest
+  wrongArrestSeconds: 120,      // lockout (and penalty) after a wrong identification
   guiltyId: 1,
-  // Shown when the team arrests the right suspect. Change to fit your room flow.
+  // Shown when the team identifies the right suspect. Change to fit your room flow.
   reward: "Desmond Vale's staff badge has been recovered as evidence.<br><b>Find his badge and place it on the evidence table.</b>",
   portraitFolder: "portraits/",  // portraits/suspect-01.webp ... suspect-16.webp (transparent) replace the drawings (a missing file falls back to the drawing)
 };
@@ -609,8 +609,8 @@ function renderSecurity() {
   const locked = S.arrestLock > now();
   btn.disabled = locked || S.solved;
   btn.classList.toggle("active", accusing);
-  btn.textContent = S.solved ? "Suspect in custody" : accusing ? "Cancel arrest" : locked ? `Warrant locked ${fmt((S.arrestLock - now()) / 1000)}` : "Make an arrest";
-  hint.textContent = accusing ? "Tap the suspect you want to arrest." : "";
+  btn.textContent = S.solved ? "Thief identified" : accusing ? "Cancel" : locked ? `Board locked ${fmt((S.arrestLock - now()) / 1000)}` : "Identify the thief";
+  hint.textContent = accusing ? "Tap the suspect you think is the thief." : "";
   document.body.classList.toggle("accusing", accusing);
 }
 
@@ -623,16 +623,16 @@ function miniPortrait(s) {
 
 function confirmArrest(s) {
   modal(`<div class="mini">${miniPortrait(s)}</div>
-    <h3>Arrest #${String(s.id).padStart(2, "0")} ${s.name}?</h3>
-    <p>${s.role}. If you're wrong, the warrant locks for ${CONFIG.wrongArrestSeconds / 60} minutes.</p>
-    <div class="actions"><button data-x="cancel">Cancel</button><button class="primary" data-x="ok">Arrest</button></div>`,
+    <h3>Identify #${String(s.id).padStart(2, "0")} ${s.name} as the thief?</h3>
+    <p>${s.role}. If you're wrong, the board locks for ${CONFIG.wrongArrestSeconds / 60} minutes.</p>
+    <div class="actions"><button data-x="cancel">Cancel</button><button class="primary" data-x="ok">Identify</button></div>`,
     x => {
       accusing = false;
       if (x !== "ok") { renderSecurity(); return; }
       if (s.id === CONFIG.guiltyId) {
         S.solved = true; save(); renderSecurity();
-        modal(`<div class="win"><div class="mini">${miniPortrait(s)}</div><h3>SUSPECT APPREHENDED</h3>
-          <p>${s.name} has been taken into custody.</p>
+        modal(`<div class="win"><div class="mini">${miniPortrait(s)}</div><h3>SUSPECT IDENTIFIED</h3>
+          <p>${s.name} has been identified as the thief.</p>
           <div class="reward">${CONFIG.reward}</div>
           <p>Intel requests used: ${S.order.length} · Penalty time: <b>${fmt(S.penalty)}</b></p></div>`, null, true);
       } else {
