@@ -1,6 +1,6 @@
 // Caches the app so it runs offline after the first visit.
 // Bump VERSION whenever you change index.html so iPads pick up the new copy.
-const VERSION = "lineup-v9";
+const VERSION = "lineup-v10";
 const PORTRAITS = Array.from({length: 16}, (_, i) => `./portraits/suspect-${String(i + 1).padStart(2, "0")}.webp`);
 const FILES = ["./", "./index.html", "./manifest.json", "./icon-180.png", "./icon-512.png", ...PORTRAITS];
 self.addEventListener("install", e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
