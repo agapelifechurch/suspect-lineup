@@ -97,12 +97,13 @@
   .card.flipped .card-inner { transform: rotateX(-180deg); }
   .face { position: absolute; inset: 0; border-radius: 10px; overflow: hidden; backface-visibility: hidden;
     -webkit-backface-visibility: hidden; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
-  .front { background: #f4efe4; color: #1b1b1b; display: flex; flex-direction: column; border: 3px solid #e3d9c4; }
+  .front { background: #f4efe4; color: #1b1b1b; display: flex; flex-direction: column; border: 3px solid #2a1f1a; border-radius: 10px; overflow: hidden; }
   .front .num { position: absolute; top: 6px; left: 8px; font: 800 13px/1 Georgia, serif; color: #6d5a2e;
     background: rgba(244,239,228,.85); padding: 3px 6px; border-radius: 4px; }
-  .front .portrait { flex: 1; min-height: 0; background: #d9d2c5; }
-  .front .portrait img, .front .portrait svg { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .front .label { padding: 4px 6px 6px; text-align: center; border-top: 2px solid #e3d9c4; }
+  .front .portrait { flex: 1; min-height: 0; background: #e9dfc9; }
+  .front .portrait svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .front .portrait img { width: 100%; height: 100%; object-fit: cover; object-position: center 40%; display: block; }  /* images are pre-widened with their own background, so cover only trims the sides */
+  .front .label { padding: 4px 6px 6px; text-align: center; border-top: 3px solid #2a1f1a; background: #fffaf0; }
   .front .label .n { font: 700 clamp(11px, 1.6vh, 15px)/1.15 Georgia, serif; }
   .front .label .r { font-size: clamp(9px, 1.2vh, 11px); color: #6b6458; text-transform: uppercase; letter-spacing: .06em; margin-top: 2px; }
   .back { transform: rotateX(180deg); background:
@@ -261,7 +262,7 @@ const CONFIG = {
   guiltyId: 1,
   // Shown when the team arrests the right suspect. Change to fit your room flow.
   reward: "Desmond Vale's staff badge has been recovered as evidence.<br><b>Find his badge and place it on the evidence table.</b>",
-  portraitFolder: "portraits/",  // optional: portraits/suspect-01.png ... suspect-16.png replace the drawings
+  portraitFolder: "portraits/",  // portraits/suspect-01.jpg ... suspect-16.jpg replace the drawings (a missing file falls back to the drawing)
 };
 
 /* =====================================================================
@@ -307,106 +308,178 @@ function shade(hex, amt) {
   return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
 }
 
+// Cartoon look per suspect (face shape, nose, brows, resting mouth, age, card colour).
+// Only appearance: the puzzle traits live in SUSPECTS and are drawn exactly as before.
+const LOOKS = {
+  1:  {face:"long",   nose:"long",   brow:"bushy", mouth:"frown",  age:62, bg:"#5fa8a0"},
+  2:  {face:"square", nose:"broad",  brow:"flat",  mouth:"flat",   age:45, bg:"#e8a33d"},
+  3:  {face:"heart",  nose:"button", brow:"arch",  mouth:"smile",  age:32, bg:"#7fb3e0"},
+  4:  {face:"oval",   nose:"long",   brow:"thin",  mouth:"pursed", age:52, bg:"#e57a5f"},
+  5:  {face:"round",  nose:"button", brow:"flat",  mouth:"flat",   age:44, bg:"#a3c96a"},
+  6:  {face:"round",  nose:"broad",  brow:"arch",  mouth:"smile",  age:24, bg:"#f2c14e"},
+  7:  {face:"heart",  nose:"pointy", brow:"arch",  mouth:"pursed", age:23, bg:"#8fd0c8"},
+  8:  {face:"square", nose:"broad",  brow:"bushy", mouth:"flat",   age:35, bg:"#f29a8a"},
+  9:  {face:"oval",   nose:"pointy", brow:"thin",  mouth:"pursed", age:64, bg:"#b49be0"},
+  10: {face:"square", nose:"broad",  brow:"bushy", mouth:"frown",  age:55, bg:"#e0b85a"},
+  11: {face:"heart",  nose:"button", brow:"arch",  mouth:"smile",  age:42, bg:"#f2a5c0"},
+  12: {face:"long",   nose:"long",   brow:"flat",  mouth:"flat",   age:33, bg:"#7ec4e6"},
+  13: {face:"round",  nose:"button", brow:"arch",  mouth:"smile",  age:63, bg:"#9ccc7a"},
+  14: {face:"oval",   nose:"long",   brow:"bushy", mouth:"flat",   age:34, bg:"#f0b36b"},
+  15: {face:"long",   nose:"broad",  brow:"bushy", mouth:"frown",  age:57, bg:"#9aa9d6"},
+  16: {face:"oval",   nose:"button", brow:"thin",  mouth:"flat",   age:31, bg:"#f3d46b"},
+};
+
 function portraitSVG(s) {
-  const hair = s.hair, hd = shade(hair, -30), skin = s.skin, sk2 = shade(skin, -22);
+  const L = LOOKS[s.id] || {face:"oval", nose:"button", brow:"flat", mouth:"flat", age:40, bg:"#cfc6b4"};
+  const O = "#2a1f1a";                       // outline colour
+  const ow = 2.2;                            // outline width
+  const hair = s.hair, hd = shade(hair, -35), skin = s.skin, sk2 = shade(skin, -24), sk3 = shade(skin, -55);
   let back = "", front = "", hat = "", acc = "";
 
-  // hair behind head
-  if (s.hairStyle === "long") back = `<path d="M30 52 Q28 112 40 122 L80 122 Q92 112 90 52 Z" fill="${hair}"/>`;
-  if (s.hairStyle === "bob")  back = `<path d="M32 50 Q30 88 38 94 L82 94 Q90 88 88 50 Z" fill="${hair}"/>`;
-  if (s.hairStyle === "bun")  back = `<circle cx="60" cy="96" r="11" fill="${hair}"/><circle cx="60" cy="96" r="11" fill="none" stroke="${hd}" stroke-width="1.5"/>`;
+  // face outline by shape (top ~y32, chin ~y96)
+  const FACE = {
+    round:  "M33 62 Q33 32 60 32 Q87 32 87 62 Q87 94 60 95 Q33 94 33 62 Z",
+    oval:   "M35 62 Q35 31 60 31 Q85 31 85 62 Q85 96 60 97 Q35 96 35 62 Z",
+    long:   "M37 60 Q37 30 60 30 Q83 30 83 60 L83 74 Q82 99 60 100 Q38 99 37 74 Z",
+    square: "M34 48 Q34 32 60 32 Q86 32 86 48 L86 78 Q85 96 60 97 Q35 96 34 78 Z",
+    heart:  "M33 58 Q33 31 60 31 Q87 31 87 58 Q86 82 60 96 Q34 82 33 58 Z",
+  }[L.face];
+  const chinY = L.face === "long" ? 100 : 96;
 
-  // clothes & neck
+  // hair behind the head
+  if (s.hairStyle === "long") back = `<path d="M29 54 Q25 116 38 126 L82 126 Q95 116 91 54 Z" fill="${hair}" stroke="${O}" stroke-width="${ow}"/>`;
+  if (s.hairStyle === "bob")  back = `<path d="M30 52 Q27 92 37 99 L83 99 Q93 92 90 52 Z" fill="${hair}" stroke="${O}" stroke-width="${ow}"/>`;
+
+  // shoulders, neck
   const clothes = `
-    <path d="M14 150 Q18 112 60 106 Q102 112 106 150 Z" fill="${s.clothes}"/>
-    <rect x="51" y="86" width="18" height="24" fill="${sk2}"/>`;
+    <path d="M10 152 Q14 112 60 106 Q106 112 110 152 Z" fill="${s.clothes}" stroke="${O}" stroke-width="${ow}"/>
+    <path d="M50 ${chinY - 8} L50 110 Q60 116 70 110 L70 ${chinY - 8} Z" fill="${sk2}" stroke="${O}" stroke-width="${ow}"/>`;
   let collar = "";
   if (s.tie) collar = `
-    <path d="M47 106 L60 122 L73 106 L66 104 L60 112 L54 104 Z" fill="#fbfbfb"/>
-    <path d="M57 113 L63 113 L65 120 L60 146 L55 120 Z" fill="${s.tie}"/>
-    <path d="M57 113 L63 113 L61.5 118 L58.5 118 Z" fill="${shade(s.tie, -25)}"/>`;
+    <path d="M46 107 L60 124 L74 107 L67 104 L60 113 L53 104 Z" fill="#fbfbfb" stroke="${O}" stroke-width="1.6"/>
+    <path d="M56.5 114 L63.5 114 L66 121 L60 148 L54 121 Z" fill="${s.tie}" stroke="${O}" stroke-width="1.6"/>
+    <path d="M56.5 114 L63.5 114 L62 119 L58 119 Z" fill="${shade(s.tie, -30)}"/>`;
   let scarf = "";
   if (s.scarf) scarf = `
-    <path d="M40 100 Q60 116 80 100 L84 110 Q60 128 36 110 Z" fill="${s.scarf}"/>
-    <path d="M64 112 L74 112 L78 146 L66 146 Z" fill="${shade(s.scarf, -18)}"/>
-    <path d="M40 104 Q60 120 80 104" stroke="${shade(s.scarf, 30)}" stroke-width="2" fill="none"/>`;
+    <path d="M38 100 Q60 118 82 100 L86 112 Q60 132 34 112 Z" fill="${s.scarf}" stroke="${O}" stroke-width="${ow}"/>
+    <path d="M63 114 L75 113 L80 150 L66 150 Z" fill="${shade(s.scarf, -22)}" stroke="${O}" stroke-width="${ow}"/>
+    <path d="M40 106 Q60 122 80 106" stroke="${shade(s.scarf, 40)}" stroke-width="2" fill="none"/>`;
 
-  // head
+  // ears + head
   const head = `
-    <ellipse cx="34" cy="66" rx="5" ry="8" fill="${sk2}"/><ellipse cx="86" cy="66" rx="5" ry="8" fill="${sk2}"/>
-    <ellipse cx="60" cy="62" rx="25" ry="30" fill="${skin}"/>`;
+    <ellipse cx="33" cy="66" rx="6" ry="9" fill="${skin}" stroke="${O}" stroke-width="${ow}"/>
+    <ellipse cx="87" cy="66" rx="6" ry="9" fill="${skin}" stroke="${O}" stroke-width="${ow}"/>
+    <path d="M33 63 Q35 66 33 70 M87 63 Q85 66 87 70" stroke="${sk3}" stroke-width="1.4" fill="none"/>
+    <path d="${FACE}" fill="${skin}" stroke="${O}" stroke-width="${ow}"/>`;
 
-  // hair on top / sides (always visible under hats)
-  const sides = `<path d="M35 44 Q34 62 37 72 L41 72 Q40 58 42 46 Z" fill="${hair}"/>
-                 <path d="M85 44 Q86 62 83 72 L79 72 Q80 58 78 46 Z" fill="${hair}"/>`;
+  // hair on top and sides (sides stay visible under hats)
+  const sides = `<path d="M35 44 Q33 62 36 74 L41 73 Q40 58 42 46 Z" fill="${hair}" stroke="${O}" stroke-width="1.6"/>
+                 <path d="M85 44 Q87 62 84 74 L79 73 Q80 58 78 46 Z" fill="${hair}" stroke="${O}" stroke-width="1.6"/>`;
   if (s.hairStyle === "curly") {
-    front = sides;
-    for (let i = 0; i < 9; i++) front += `<circle cx="${37 + i * 5.7}" cy="${38 + (i % 2) * 3}" r="6" fill="${hair}"/>`;
+    let ring = "", fill = "";
+    for (let i = 0; i < 9; i++) {
+      const cx = 36 + i * 6, cy = 37 + (i % 2) * 4;
+      ring += `<circle cx="${cx}" cy="${cy}" r="7.4" fill="${O}"/>`;
+      fill += `<circle cx="${cx}" cy="${cy}" r="5.8" fill="${hair}"/>`;
+    }
+    front = sides + ring + fill;
   } else if (s.hairStyle === "long" || s.hairStyle === "bob") {
-    front = `<path d="M34 58 Q32 30 60 30 Q88 30 86 58 Q78 40 60 40 Q44 40 34 58 Z" fill="${hair}"/>` + sides +
-            `<path d="M34 50 Q33 78 38 92 L42 92 Q38 72 40 50 Z" fill="${hair}"/><path d="M86 50 Q87 78 82 92 L78 92 Q82 72 80 50 Z" fill="${hair}"/>`;
+    front = `<path d="M33 60 Q30 28 60 28 Q90 28 87 60 Q80 40 62 42 Q50 44 44 38 Q38 48 33 60 Z" fill="${hair}" stroke="${O}" stroke-width="${ow}"/>` + sides;
   } else {
-    front = `<path d="M35 54 Q33 30 60 30 Q87 30 85 54 Q80 40 60 39 Q40 40 35 54 Z" fill="${hair}"/>` + sides;
+    front = `<path d="M34 56 Q31 27 60 27 Q89 27 86 56 Q82 40 66 40 Q58 36 52 41 Q40 40 34 56 Z" fill="${hair}" stroke="${O}" stroke-width="${ow}"/>` + sides;
   }
 
-  // face
-  const brow = shade(hair, -10);
-  let face = `
-    <path d="M45 54 Q50 51 55 54" stroke="${brow}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-    <path d="M65 54 Q70 51 75 54" stroke="${brow}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-    <ellipse cx="50" cy="61" rx="3" ry="3.4" fill="#2a1d16"/><ellipse cx="70" cy="61" rx="3" ry="3.4" fill="#2a1d16"/>
-    <circle cx="51" cy="60" r="1" fill="#fff"/><circle cx="71" cy="60" r="1" fill="#fff"/>
-    <path d="M60 64 Q57 72 60 74 Q62 74 63 73" stroke="${shade(skin, -45)}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
+  // brows: always darker than the hair so light hair still shows a brow
+  const bc = shade(hair, -70), BW = {bushy: 5, flat: 3.4, arch: 3, thin: 2}[L.brow];
+  const BR = {
+    bushy: ["M42 51 L56 49", "M64 49 L78 51"],
+    flat:  ["M43 50 L56 50", "M64 50 L77 50"],
+    arch:  ["M43 52 Q49 45 56 50", "M64 50 Q71 45 77 52"],
+    thin:  ["M44 51 Q50 48 56 50", "M64 50 Q70 48 76 51"],
+  }[L.brow];
+  let face = BR.map(d => `<path d="${d}" stroke="${bc}" stroke-width="${BW}" fill="none" stroke-linecap="round"/>`).join("");
 
-  // beard (before mouth)
-  if (s.beard === "full") face += `<path d="M36 66 Q36 96 60 98 Q84 96 84 66 Q80 84 72 82 Q60 78 48 82 Q40 84 36 66 Z" fill="${hair}"/>`;
-  if (s.beard === "short") face += `<path d="M40 74 Q42 92 60 93 Q78 92 80 74 Q74 84 60 81 Q46 84 40 74 Z" fill="${hair}" opacity=".92"/>`;
+  // eyes: white, outline, pupil, shine
+  face += `
+    <ellipse cx="50" cy="60" rx="6.2" ry="5.4" fill="#fff" stroke="${O}" stroke-width="1.8"/>
+    <ellipse cx="70" cy="60" rx="6.2" ry="5.4" fill="#fff" stroke="${O}" stroke-width="1.8"/>
+    <circle cx="50.5" cy="60.5" r="3" fill="${O}"/><circle cx="70.5" cy="60.5" r="3" fill="${O}"/>
+    <circle cx="51.6" cy="59.3" r="1" fill="#fff"/><circle cx="71.6" cy="59.3" r="1" fill="#fff"/>`;
+  if (L.mouth === "frown") face += `<path d="M44 55 Q50 53 56 55 M64 55 Q70 53 76 55" stroke="${O}" stroke-width="1.6" fill="none"/>`; // heavy lids
 
-  // mouth
-  face += s.smile
-    ? `<path d="M50 79 Q60 89 70 79 Q60 84 50 79 Z" fill="#7a2e2e" stroke="#5a1e1e" stroke-width="1"/>`
-    : `<path d="M52 81 L68 81" stroke="#7a3a35" stroke-width="2.2" stroke-linecap="round"/>`;
+  // nose
+  face += {
+    button: `<path d="M56 72 Q60 77 64 72" stroke="${O}" stroke-width="1.9" fill="none" stroke-linecap="round"/>`,
+    long:   `<path d="M60 60 L56.5 74 Q60 78 64.5 74.5" stroke="${O}" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+    broad:  `<path d="M54 72 Q53 77 58 76 Q60 78 62 76 Q67 77 66 72" stroke="${O}" stroke-width="1.9" fill="${sk2}" stroke-linecap="round"/>`,
+    pointy: `<path d="M60 60 L53.5 74 L61 75.5" stroke="${O}" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  }[L.nose];
+
+  // age and cheeks
+  if (L.age >= 55) face += `
+    <path d="M47 41 Q60 38 73 41 M50 45 Q60 43 70 45" stroke="${sk3}" stroke-width="1.2" fill="none" opacity=".7"/>
+    <path d="M44 66 Q47 68 50 67 M76 66 Q73 68 70 67" stroke="${sk3}" stroke-width="1.2" fill="none" opacity=".8"/>
+    <path d="M50 76 Q48 81 50 86 M70 76 Q72 81 70 86" stroke="${sk3}" stroke-width="1.3" fill="none" opacity=".7"/>`;
+  if (L.age < 40) face += `<ellipse cx="44" cy="73" rx="5" ry="3" fill="#e2725b" opacity=".28"/><ellipse cx="76" cy="73" rx="5" ry="3" fill="#e2725b" opacity=".28"/>`;
+
+  // beard (under the mouth)
+  // top edge is level (never a curve that could read as a grin), with a moustache over the lip
+  const MOU = `<path d="M47 80 Q53 74 60 77 Q67 74 73 80 Q66 82 60 80 Q54 82 47 80 Z" fill="${shade(hair, -18)}" stroke="${O}" stroke-width="1.5"/>`;
+  if (s.beard === "full") face += `<path d="M35 64 Q35 104 60 105 Q85 104 85 64 L80 66 Q78 79 72 80 L48 80 Q42 79 40 66 Z" fill="${hair}" stroke="${O}" stroke-width="${ow}" stroke-linejoin="round"/>` + MOU;
+  if (s.beard === "short") face += `<path d="M40 74 Q42 98 60 99 Q78 98 80 74 L76 76 Q73 81 70 81 L50 81 Q47 81 44 76 Z" fill="${hair}" stroke="${O}" stroke-width="1.8" stroke-linejoin="round"/>` + MOU;
+
+  // mouth: only "smile" can read as smiling
+  const mc = "#e0938a";  // lip colour that shows on dark beards
+  face += {
+    smile:  `<path d="M47 80 Q60 96 73 80 Q60 85 47 80 Z" fill="#6b2323" stroke="${O}" stroke-width="1.8" stroke-linejoin="round"/>
+             <path d="M50 81.4 Q60 85 70 81.4 L69 84 Q60 87 51 84 Z" fill="#fff"/>`,
+    flat:   `<path d="M53 86 L67 86" stroke="${s.beard ? mc : O}" stroke-width="2.4" stroke-linecap="round"/>`,
+    frown:  `<path d="M52 89 Q60 84 68 89" stroke="${s.beard ? mc : O}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
+    pursed: `<path d="M55 84 Q60 81 65 84 Q60 86 55 84 Z" fill="#a04a4a" stroke="${O}" stroke-width="1.6"/>`,
+  }[L.mouth];
 
   // glasses
   if (s.glasses) {
-    const gc = { round:"#5b5b5b", rect:"#111", thick:"#111", tortoise:"#7a4a1e", cat:"#6b1f4a" }[s.glasses];
-    const w = s.glasses === "thick" ? 3.4 : (s.glasses === "round" ? 1.8 : 2.4);
-    if (s.glasses === "round") acc += `<circle cx="50" cy="61" r="7.5" fill="rgba(255,255,255,.12)" stroke="${gc}" stroke-width="${w}"/><circle cx="70" cy="61" r="7.5" fill="rgba(255,255,255,.12)" stroke="${gc}" stroke-width="${w}"/>`;
-    else if (s.glasses === "cat") acc += `<path d="M40 56 L58 57 L57 66 Q48 70 42 64 Z M80 56 L62 57 L63 66 Q72 70 78 64 Z" fill="rgba(255,255,255,.12)" stroke="${gc}" stroke-width="2.4" stroke-linejoin="round"/>`;
-    else acc += `<rect x="41" y="55" width="17" height="12" rx="2.5" fill="rgba(255,255,255,.12)" stroke="${gc}" stroke-width="${w}"/><rect x="62" y="55" width="17" height="12" rx="2.5" fill="rgba(255,255,255,.12)" stroke="${gc}" stroke-width="${w}"/>`;
-    acc += `<path d="M58 60 Q60 58 62 60" stroke="${gc}" stroke-width="2" fill="none"/><path d="M41 59 L35 58 M79 59 L85 58" stroke="${gc}" stroke-width="2"/>`;
+    const gc = { round:"#3b3b3b", rect:"#111", thick:"#111", tortoise:"#7a4a1e", cat:"#6b1f4a" }[s.glasses];
+    const w = s.glasses === "thick" ? 4 : (s.glasses === "round" ? 2.2 : 2.8);
+    if (s.glasses === "round") acc += `<circle cx="50" cy="60" r="8.6" fill="rgba(255,255,255,.18)" stroke="${gc}" stroke-width="${w}"/><circle cx="70" cy="60" r="8.6" fill="rgba(255,255,255,.18)" stroke="${gc}" stroke-width="${w}"/>`;
+    else if (s.glasses === "cat") acc += `<path d="M39 54 L58 56 L57 66 Q47 71 41 64 Z M81 54 L62 56 L63 66 Q73 71 79 64 Z" fill="rgba(255,255,255,.18)" stroke="${gc}" stroke-width="2.8" stroke-linejoin="round"/>`;
+    else acc += `<rect x="40" y="53.5" width="18.5" height="13" rx="2.5" fill="rgba(255,255,255,.18)" stroke="${gc}" stroke-width="${w}"/><rect x="61.5" y="53.5" width="18.5" height="13" rx="2.5" fill="rgba(255,255,255,.18)" stroke="${gc}" stroke-width="${w}"/>`;
+    acc += `<path d="M58 59 Q60 57 62 59" stroke="${gc}" stroke-width="2.2" fill="none"/><path d="M40 58 L34 57 M80 58 L86 57" stroke="${gc}" stroke-width="2.2"/>`;
   }
-  // earrings
-  if (s.earrings) acc += `<circle cx="33" cy="78" r="5" fill="none" stroke="${s.earrings}" stroke-width="2.2"/><circle cx="87" cy="78" r="5" fill="none" stroke="${s.earrings}" stroke-width="2.2"/>`;
+  if (s.earrings) acc += `<circle cx="32" cy="80" r="5.5" fill="none" stroke="${O}" stroke-width="4"/><circle cx="32" cy="80" r="5.5" fill="none" stroke="${s.earrings}" stroke-width="2.4"/>
+                          <circle cx="88" cy="80" r="5.5" fill="none" stroke="${O}" stroke-width="4"/><circle cx="88" cy="80" r="5.5" fill="none" stroke="${s.earrings}" stroke-width="2.4"/>`;
 
-  // hats
-  const hc = s.hatColor, hc2 = s.hat ? shade(hc, -28) : null;
+  // hats (outlined)
+  const hc = s.hatColor, hc2 = s.hat ? shade(hc, -30) : null, H = `stroke="${O}" stroke-width="${ow}" stroke-linejoin="round"`;
   switch (s.hat) {
     case "fedora":
-      hat = `<ellipse cx="60" cy="40" rx="40" ry="7" fill="${hc2}"/>
-             <path d="M37 40 Q35 16 50 14 Q60 19 70 14 Q85 16 83 40 Z" fill="${hc}"/>
-             <rect x="37" y="32" width="46" height="6" fill="#1b1b1b"/>`; break;
+      hat = `<ellipse cx="60" cy="40" rx="42" ry="8" fill="${hc2}" ${H}/>
+             <path d="M36 40 Q34 14 50 12 Q60 18 70 12 Q86 14 84 40 Z" fill="${hc}" ${H}/>
+             <rect x="36" y="31" width="48" height="7" fill="#1b1b1b" ${H}/>`; break;
     case "newsboy":
-      hat = `<ellipse cx="60" cy="34" rx="31" ry="14" fill="${hc}"/><path d="M42 42 Q60 52 78 42 Q60 46 42 42 Z" fill="${hc2}"/>
-             <circle cx="60" cy="21" r="3" fill="${hc2}"/><path d="M33 36 Q60 44 87 36" stroke="${hc2}" stroke-width="2" fill="none"/>`; break;
+      hat = `<ellipse cx="60" cy="33" rx="32" ry="15" fill="${hc}" ${H}/><path d="M41 42 Q60 54 79 42 Q60 47 41 42 Z" fill="${hc2}" ${H}/>
+             <circle cx="60" cy="19" r="3.4" fill="${hc2}" ${H}/><path d="M33 36 Q60 44 87 36" stroke="${hc2}" stroke-width="2" fill="none"/>`; break;
     case "flatcap":
-      hat = `<path d="M33 42 Q34 22 62 22 Q86 24 87 40 Q60 34 33 42 Z" fill="${hc}"/><path d="M40 42 Q62 32 90 42 Q66 48 40 44 Z" fill="${hc2}"/>`; break;
+      hat = `<path d="M32 42 Q33 20 62 20 Q87 22 88 40 Q60 33 32 42 Z" fill="${hc}" ${H}/><path d="M40 42 Q62 31 92 42 Q66 49 40 45 Z" fill="${hc2}" ${H}/>`; break;
     case "guard":
-      hat = `<path d="M36 40 L38 22 Q60 14 82 22 L84 40 Z" fill="${hc}"/><path d="M36 40 Q60 52 84 40 Q60 44 36 40 Z" fill="#0d0d0d"/>
-             <rect x="36" y="34" width="48" height="5" fill="#0d0d0d"/><circle cx="60" cy="28" r="4.5" fill="#d4af37"/>`; break;
+      hat = `<path d="M35 40 L37 20 Q60 12 83 20 L85 40 Z" fill="${hc}" ${H}/><path d="M35 40 Q60 54 85 40 Q60 45 35 40 Z" fill="#0d0d0d" ${H}/>
+             <rect x="35" y="33" width="50" height="6" fill="#0d0d0d"/><circle cx="60" cy="27" r="5" fill="#d4af37" ${H}/>`; break;
     case "chef":
-      hat = `<g transform="translate(0 -7)"><circle cx="46" cy="16" r="12" fill="#fff"/><circle cx="60" cy="10" r="13" fill="#fff"/><circle cx="74" cy="16" r="12" fill="#fff"/>
-             <rect x="38" y="16" width="44" height="22" fill="#fff"/><rect x="37" y="34" width="46" height="8" rx="2" fill="#ececec" stroke="#d0d0d0"/></g>`; break;
+      hat = `<g transform="translate(0 5)"><circle cx="45" cy="16" r="13" fill="#fff" ${H}/><circle cx="75" cy="16" r="13" fill="#fff" ${H}/><circle cx="60" cy="10" r="14" fill="#fff" ${H}/>
+             <rect x="37" y="16" width="46" height="22" fill="#fff"/><path d="M37 16 L37 38 M83 16 L83 38" stroke="${O}" stroke-width="${ow}"/>
+             <rect x="36" y="34" width="48" height="9" rx="2" fill="#ececec" ${H}/></g>`; break;
     case "beret":
-      hat = `<ellipse cx="56" cy="36" rx="32" ry="11" fill="${hc}" transform="rotate(-8 56 36)"/><circle cx="54" cy="25" r="2.5" fill="${hc}"/>`; break;
+      hat = `<ellipse cx="56" cy="35" rx="34" ry="12" fill="${hc}" transform="rotate(-8 56 35)" ${H}/><circle cx="54" cy="23" r="3" fill="${hc}" ${H}/>`; break;
     case "baseball":
-      hat = `<path d="M35 42 Q34 18 60 18 Q86 18 85 42 Z" fill="${hc}"/><path d="M50 42 Q72 36 96 44 Q74 50 50 46 Z" fill="${hc2}"/>
-             <circle cx="60" cy="19" r="2.5" fill="${hc2}"/>`; break;
+      hat = `<path d="M50 42 Q72 35 98 44 Q75 51 50 47 Z" fill="${hc2}" ${H}/><path d="M34 42 Q33 16 60 16 Q87 16 86 42 Z" fill="${hc}" ${H}/>
+             <circle cx="60" cy="17" r="3" fill="${hc2}" ${H}/>`; break;
   }
 
   return `<svg viewBox="0 0 120 150" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
-    <rect width="120" height="150" fill="#d9d2c5"/>
-    <circle cx="60" cy="58" r="52" fill="#e2dccf"/>
+    <rect width="120" height="150" fill="${L.bg}"/>
+    <circle cx="60" cy="60" r="54" fill="${shade(L.bg, 28)}" opacity=".55"/>
+    <path d="M0 0 L120 0 L120 150 L0 150 Z" fill="none" stroke="${shade(L.bg, -40)}" stroke-width="6" opacity=".35"/>
     ${back}${clothes}${collar}${scarf}${head}${front}${face}${acc}${hat}
   </svg>`;
 }
@@ -460,7 +533,7 @@ function buildGrid() {
       <div class="card-inner">
         <div class="face front">
           <div class="num">#${num}</div>
-          <div class="portrait"><img alt="" src="${CONFIG.portraitFolder}suspect-${num}.png"></div>
+          <div class="portrait"><img alt="" src="${CONFIG.portraitFolder}suspect-${num}.jpg"></div>
           <div class="label"><div class="n">${s.name}</div><div class="r">${s.role}</div></div>
         </div>
         <div class="face back"><div class="x">ELIMINATED<span>#${num}</span></div></div>
@@ -540,8 +613,15 @@ function renderSecurity() {
   document.body.classList.toggle("accusing", accusing);
 }
 
+// Small portrait for pop-ups: the image if there is one, otherwise the drawing.
+function miniPortrait(s) {
+  const num = String(s.id).padStart(2, "0");
+  return `<img alt="" style="width:100%;display:block;background:#03d6d0" src="${CONFIG.portraitFolder}suspect-${num}.jpg"
+    onerror="this.outerHTML = portraitSVG(SUSPECTS.find(x => x.id === ${s.id}))">`;
+}
+
 function confirmArrest(s) {
-  modal(`<div class="mini">${portraitSVG(s)}</div>
+  modal(`<div class="mini">${miniPortrait(s)}</div>
     <h3>Arrest #${String(s.id).padStart(2, "0")} ${s.name}?</h3>
     <p>${s.role}. If you're wrong, the warrant locks for ${CONFIG.wrongArrestSeconds / 60} minutes.</p>
     <div class="actions"><button data-x="cancel">Cancel</button><button class="primary" data-x="ok">Arrest</button></div>`,
@@ -550,7 +630,7 @@ function confirmArrest(s) {
       if (x !== "ok") { renderSecurity(); return; }
       if (s.id === CONFIG.guiltyId) {
         S.solved = true; save(); renderSecurity();
-        modal(`<div class="win"><div class="mini">${portraitSVG(s)}</div><h3>SUSPECT APPREHENDED</h3>
+        modal(`<div class="win"><div class="mini">${miniPortrait(s)}</div><h3>SUSPECT APPREHENDED</h3>
           <p>${s.name} has been taken into custody.</p>
           <div class="reward">${CONFIG.reward}</div>
           <p>Intel requests used: ${S.order.length} · Penalty time: <b>${fmt(S.penalty)}</b></p></div>`, null, true);
